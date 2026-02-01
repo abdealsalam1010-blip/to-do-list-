@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProTasker | نظام إدارة المهام الذكي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* --- 1. CSS Variables & Reset --- */
+        :root {
+            --primary: #4361ee;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-main: #2d3436;
+            --text-muted: #636e72;
+            --border: #e1e4e8;
+            --radius: 12px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg: #1a1a2e;
+            --card-bg: #16213e;
+            --text-main: #e9ecef;
+            --text-muted: #a2a8d3;
+            --border: #24344d;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg); color: var(--text-main); transition: var(--transition); min-height: 100vh; padding: 20px; }
+
+        /* --- 2. Layout Structure --- */
+        .container { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 280px 1fr; gap: 25px; }
+
+        /* Sidebar Stats */
+        .sidebar { background: var(--card-bg); padding: 25px; border-radius: var(--radius); height: fit-content; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .stat-box { margin-bottom: 20px; padding: 15px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+        .stat-num { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+
+        /* Main Content */
+        .main-content { background: var(--card-bg); padding: 30px; border-radius: var(--radius); box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+
+        /* --- 3. UI Components --- */
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        
+        .theme-toggle { cursor: pointer; font-size: 1.4rem; color: var(--warning); border: none; background: none; }
+
+        /* Input Area */
+        .input-group { background: var(--bg); padding: 15px; border-radius: 15px; margin-bottom: 25px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); }
+        .input-row { display: flex; gap: 10px; }
+        input[type="text"] { flex: 1; padding: 12px; border: none; background: transparent; color: var(--text-main); outline: none; font-size: 1rem; }
+        
+        .options-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        select, input[type="date"] { padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); }
+
+        .btn-add { background: var(--primary); color: white; border: none; padding: 12px 25px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: var(--transition); }
+        .btn-add:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(67, 97, 238, 0.4); }
+
+        /* Task List Area */
+        .filters { display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
+        .filter-link { cursor: pointer; color: var(--text-muted); font-weight: 500; transition: 0.2s; }
+        .filter-link.active { color: var(--primary); position: relative; }
+        .filter-link.active::after { content: ''; position: absolute; bottom: -12px; left: 0; width: 100%; height: 2px; background: var(--primary); }
+
+        .search-box { width: 100%; padding: 10px; margin-bottom: 20px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text-main); }
+
+        /* Task Items */
+        ul { list-style: none; }
+        .task-item { background: var(--card-bg); border: 1px solid var(--border); padding: 15px; border-radius: 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; transition: var(--transition); animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        
+        .task-item:hover { border-color: var(--primary); transform: scale(1.01); }
+        .task-item.completed { opacity: 0.6; }
+        .task-item.completed .task-text { text-decoration: line-through; }
+
+        .task-info { display: flex; align-items: center; gap: 15px; flex: 1; }
+        .priority-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .p-high { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+        .p-med { background: var(--warning); }
+        .p-low { background: var(--success); }
+
+        .actions { display: flex; gap: 12px; }
+        .btn-action { cursor: pointer; font-size: 1.1rem; transition: 0.2s; }
+        .btn-check { color: var(--success); }
+        .btn-delete { color: var(--danger); }
+
+        /* Responsive */
+        @media (max-width: 850px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { order: 2; }
+        }
+    </style>
+</head>
+<body data-theme="light">
+
+<div class="container">
+    <aside class="sidebar">
+        <h3>لوحة البيانات 📊</h3>
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid var(--border);">
+        <div class="stat-box">
+            <p>إجمالي المهام</p>
+            <div class="stat-num" id="totalCount">0</div>
+        </div>
+        <div class="stat-box">
+            <p>المهام المكتملة</p>
+            <div class="stat-num" id="completedCount" style="color: var(--success);">0</div>
+        </div>
+        <div class="stat-box">
+            <p>مهام عاجلة</p>
+            <div class="stat-num" id="urgentCount" style="color: var(--danger);">0</div>
+        </div>
+        <button class="btn-add" style="width: 100%; margin-top: 10px;" onclick="clearAll()">مسح الكل</button>
+    </aside>
+
+    <main class="main-content">
+        <div class="header-flex">
+            <h2>مدير المهام الاحترافي 🚀</h2>
+            <button class="theme-toggle" onclick="toggleTheme()"><i class="fas fa-moon"></i></button>
+        </div>
+
+        <div class="input-group">
+            <div class="input-row">
+                <input type="text" id="taskInput" placeholder="ما هي مهمتك القادمة؟">
+                <button class="btn-add" id="addBtn">إضافة المهمة</button>
+            </div>
+            <div class="options-row">
+                <select id="priority">
+                    <option value="low">أهمية منخفضة</option>
+                    <option value="med">أهمية متوسطة</option>
+                    <option value="high">أهمية قصوى</option>
+                </select>
+                <input type="date" id="dueDate">
+                <select id="category">
+                    <option value="personal">شخصي</option>
+                    <option value="work">عمل</option>
+                    <option value="study">دراسة</option>
+                </select>
+            </div>
+        </div>
+
+        <input type="text" class="search-box" id="searchInput" placeholder="ابحث عن مهمة..." onkeyup="searchTasks()">
+
+        <div class="filters">
+            <span class="filter-link active" onclick="filterTasks('all', this)">الكل</span>
+            <span class="filter-link" onclick="filterTasks('pending', this)">قيد التنفيذ</span>
+            <span class="filter-link" onclick="filterTasks('completed', this)">تمت</span>
+        </div>
+
+        <ul id="taskList">
+            </ul>
+    </main>
+</div>
+
+<script>
+    /* --- 4. JavaScript Logic --- */
+    let tasks = JSON.parse(localStorage.getItem('proTasks')) || [];
+    let currentFilter = 'all';
+
+    // الحفظ في LocalStorage
+    const save = () => {
+        localStorage.setItem('proTasks', JSON.stringify(tasks));
+        render();
+    };
+
+    // التبديل بين الثيمات
+    const toggleTheme = () => {
+        const body = document.body;
+        const icon = document.querySelector('.theme-toggle i');
+        if (body.getAttribute('data-theme') === 'light') {
+            body.setAttribute('data-theme', 'dark');
+            icon.className = 'fas fa-sun';
+        } else {
+            body.setAttribute('data-theme', 'light');
+            icon.className = 'fas fa-moon';
+        }
+    };
+
+    // إضافة مهمة جديدة
+    document.getElementById('addBtn').onclick = () => {
+        const text = document.getElementById('taskInput').value;
+        const priority = document.getElementById('priority').value;
+        const date = document.getElementById('dueDate').value;
+        const cat = document.getElementById('category').value;
+
+        if (!text) return alert("يرجى كتابة المهمة!");
+
+        tasks.push({
+            id: Date.now(),
+            text,
+            priority,
+            date: date || 'بدون تاريخ',
+            category: cat,
+            done: false
+        });
+
+        document.getElementById('taskInput').value = '';
+        save();
+    };
+
+    // حذف مهمة
+    const deleteTask = (id) => {
+        tasks = tasks.filter(t => t.id !== id);
+        save();
+    };
+
+    // تبديل حالة الإنجاز
+    const toggleDone = (id) => {
+        tasks = tasks.map(t => t.id === id ? {...t, done: !t.done} : t);
+        save();
+    };
+
+    // تصفية المهام
+    window.filterTasks = (type, el) => {
+        currentFilter = type;
+        document.querySelectorAll('.filter-link').forEach(link => link.classList.remove('active'));
+        el.classList.add('active');
+        render();
+    };
+
+    // البحث
+    window.searchTasks = () => {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        render(query);
+    };
+
+    // تحديث الإحصائيات
+    const updateStats = () => {
+        document.getElementById('totalCount').innerText = tasks.length;
+        document.getElementById('completedCount').innerText = tasks.filter(t => t.done).length;
+        document.getElementById('urgentCount').innerText = tasks.filter(t => t.priority === 'high' && !t.done).length;
+    };
+
+    // مسح الكل
+    window.clearAll = () => {
+        if(confirm("هل أنت متأكد من حذف جميع المهام؟")) {
+            tasks = [];
+            save();
+        }
+    };
+
+    // عرض المهام في الصفحة
+    function render(searchQuery = '') {
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+
+        let filtered = tasks;
+        if (currentFilter === 'pending') filtered = tasks.filter(t => !t.done);
+        if (currentFilter === 'completed') filtered = tasks.filter(t => t.done);
+        
+        if (searchQuery) {
+            filtered = filtered.filter(t => t.text.toLowerCase().includes(searchQuery));
+        }
+
+        filtered.forEach(task => {
+            const li = document.createElement('li');
+            li.className = `task-item ${task.done ? 'completed' : ''}`;
+            li.innerHTML = `
+                <div class="task-info">
+                    <span class="priority-dot p-${task.priority}"></span>
+                    <div>
+                        <div class="task-text" style="font-weight: 600;">${task.text}</div>
+                        <small style="color: var(--text-muted); font-size: 0.75rem;">
+                            <i class="far fa-calendar"></i> ${task.date} | 
+                            <i class="fas fa-tag"></i> ${task.category}
+                        </small>
+                    </div>
+                </div>
+                <div class="actions">
+                    <i class="fas fa-check-circle btn-action btn-check" onclick="toggleDone(${task.id})"></i>
+                    <i class="fas fa-trash btn-action btn-delete" onclick="deleteTask(${task.id})"></i>
+                </div>
+            `;
+            list.appendChild(li);
+        });
+        updateStats();
+    }
+
+    // التشغيل الأولي
+    render();
+</script>
+
+</body>
+</html>
